@@ -30,6 +30,8 @@ logs/
 accounts.txt
 *_accounts.txt
 account.txt
+chatgpt_login_result.json
+chatgpt_batch_plan.json
 
 # 前端
 frontend/node_modules/

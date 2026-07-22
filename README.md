@@ -75,6 +75,67 @@ python -m playwright install chromium
 python -m patchright install chromium
 ```
 
+## 独立 ChatGPT 登录脚本
+
+项目提供独立的浏览器 OAuth 登录入口：
+
+```bash
+python scripts/chatgpt_login.py --email user@example.com
+```
+
+该文件不依赖本项目的其他 Python 模块，可以单独复制使用。登录完成后，账号
+信息、Token 和 Cookie 默认保存到 Git 已忽略的
+`chatgpt_login_result.json`。独立依赖清单位于
+`scripts/chatgpt_login.requirements.txt`。常用参数：
+
+```bash
+# 优先选择 Google 登录并使用代理
+python scripts/chatgpt_login.py \
+  --provider google \
+  --proxy http://127.0.0.1:7890
+
+# 连接已开启远程调试端口的 Chrome
+python scripts/chatgpt_login.py \
+  --chrome-cdp-url http://127.0.0.1:9222
+
+# 将完整 JSON 输出到标准输出
+python scripts/chatgpt_login.py --output - --quiet
+
+# 登录后必须成功提取 ChatGPT Session
+python scripts/chatgpt_login.py --require-session --session-timeout 60
+```
+
+账号密码登录、本地 TOTP 与引导改密：
+
+```powershell
+$env:CHATGPT_TOTP_SECRET="YOUR_BASE32_SECRET"
+python scripts/chatgpt_login.py `
+  --totp-secret-env CHATGPT_TOTP_SECRET `
+  --guided-password-change `
+  --require-session `
+  --session-timeout 60
+```
+
+密码只在浏览器官方登录页中输入；TOTP 临时码由 `pyotp` 在本地生成。引导改密
+模式只输出 Session 验证摘要，不保存原始 Token、Cookie 或密码。
+
+批量账号文件可先进行本地预检。每行格式为
+`邮箱|当前密码|TOTP_BASE32密钥`，统一新密码只从环境变量读取：
+
+```powershell
+$env:CHATGPT_NEW_PASSWORD="YOUR_NEW_PASSWORD"
+python scripts/chatgpt_login.py `
+  --accounts-file .\accounts.txt `
+  --new-password-env CHATGPT_NEW_PASSWORD `
+  --concurrency 4
+```
+
+该命令只并发执行本地格式校验与重复账号检查，生成脱敏的
+`chatgpt_batch_plan.json`，不会在结果或日志中保存密码和 TOTP 密钥。
+
+结果文件包含完整 `session`、`session_token`、`access_token`、Cookie 与过期时间。
+这些内容属于登录凭证，请按敏感数据管理，不要提交到版本库。
+
 ## 前端开发模式
 
 先在项目根目录启动后端：
