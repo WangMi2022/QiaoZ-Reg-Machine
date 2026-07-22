@@ -1,0 +1,21 @@
+{
+  "name": "qiaoz-reg-machine",
+  "version": "1.0.0",
+  "description": "QiaoZ Reg Machine - 账号注册与资源管理工作台",
+  "main": "main.js",
+  "scripts": {
+    "dev": "electron .",
+    "build:backend": "bash build-backend.sh",
+    "build:mac": "electron-builder --mac",
+    "build:win": "electron-builder --win",
+    "build:linux": "electron-builder --linux",
+    "build:all": "electron-builder --mac --win --linux"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.0"
+  }
+}
