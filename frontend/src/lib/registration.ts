@@ -5,6 +5,13 @@ type ChoiceOption = {
   label: string
 }
 
+export type RegistrationPlatform = {
+  supported_identity_modes?: string[]
+  supported_oauth_providers?: string[]
+  supported_identity_mode_options?: ChoiceOption[]
+  supported_oauth_provider_options?: ChoiceOption[]
+}
+
 export function hasReusableOAuthBrowser(config: { chrome_user_data_dir?: string; chrome_cdp_url?: string }) {
   return Boolean(config.chrome_user_data_dir?.trim() || config.chrome_cdp_url?.trim())
 }
@@ -33,7 +40,7 @@ export function pickOAuthExecutor(
   return supportedExecutors[0] || ''
 }
 
-export function buildRegistrationOptions(platformMeta: any, language?: Language) {
+export function buildRegistrationOptions(platformMeta: RegistrationPlatform | null | undefined, language?: Language) {
   const supportedModes: string[] = platformMeta?.supported_identity_modes || []
   const supportedOAuth: string[] = platformMeta?.supported_oauth_providers || []
   const identityModeOptions: ChoiceOption[] = platformMeta?.supported_identity_mode_options || []

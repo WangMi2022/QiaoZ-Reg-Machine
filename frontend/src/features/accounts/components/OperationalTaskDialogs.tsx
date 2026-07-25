@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { Loader2, Phone, ShieldCheck, X, Zap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ProviderFailoverSelector, type ProviderFailoverOption } from '@/components/settings/ProviderFailoverSelector'
-import { useI18n } from '@/lib/i18n-context'
+import { useI18n } from '@/lib/use-i18n'
 import { BROWSER_MODE_OPTIONS } from '../model'
 
 type BaseOperationalDialogProps = {

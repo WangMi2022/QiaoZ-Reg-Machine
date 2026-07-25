@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useI18n } from '@/lib/i18n-context'
+import { useI18n } from '@/lib/use-i18n'
 import { formatDateTime } from '@/lib/i18n'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'

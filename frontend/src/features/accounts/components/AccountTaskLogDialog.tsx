@@ -2,7 +2,7 @@ import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { TaskLogPanel } from '@/components/tasks/TaskLogPanel'
-import { useI18n } from '@/lib/i18n-context'
+import { useI18n } from '@/lib/use-i18n'
 
 export function AccountTaskLogDialog({
   title,

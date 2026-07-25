@@ -9,6 +9,7 @@ import {
   PanelLeft,
   PanelLeftClose,
   Sun,
+  X,
 } from 'lucide-react'
 import {
   NAV_GROUPS,
@@ -17,7 +18,7 @@ import {
   type NavGroup,
   type NavItem,
 } from '@/config/navigation'
-import { useI18n } from '@/lib/i18n-context'
+import { useI18n } from '@/lib/use-i18n'
 import { cn } from '@/lib/utils'
 import type { ThemeMode } from '@/hooks/use-theme-mode'
 import { BrandLogo } from './BrandLogo'
@@ -27,6 +28,8 @@ type SidebarProps = {
   toggleTheme: () => void
   collapsed: boolean
   setCollapsed: (value: boolean) => void
+  mobileOpen: boolean
+  onMobileClose: () => void
 }
 
 const SIDEBAR_GROUP_STORAGE_KEY = 'sidebar-collapsed-groups-v3'
@@ -35,7 +38,7 @@ const ALL_SIDEBAR_GROUP_KEYS = [
 ]
 
 function createDefaultCollapsedGroups() {
-  return new Set(ALL_SIDEBAR_GROUP_KEYS)
+  return new Set(['main:settings-system', 'main:settings-config', 'main:settings-resources'])
 }
 
 function readCollapsedGroups() {
@@ -54,10 +57,12 @@ function SidebarLink({
   item,
   collapsed,
   active,
+  onNavigate,
 }: {
   item: NavItem
   collapsed: boolean
   active: boolean
+  onNavigate: () => void
 }) {
   const { t } = useI18n()
   const Icon = item.icon
@@ -69,6 +74,7 @@ function SidebarLink({
       title={collapsed ? label : item.description || label}
       aria-label={label}
       data-tooltip={collapsed ? label : undefined}
+      onClick={onNavigate}
       className={cn(
         'sidebar-nav-link group',
         active && 'sidebar-nav-link-active',
@@ -76,21 +82,19 @@ function SidebarLink({
       )}
     >
       <Icon className={cn('sidebar-nav-icon', active && 'sidebar-nav-icon-active')} />
-      {!collapsed && (
-        <span className="sidebar-nav-text min-w-0 flex-1 truncate">
-          <span className="block truncate">{label}</span>
-          {item.description ? (
-            <span className="sidebar-nav-description">
-              {item.description}
-            </span>
-          ) : null}
-        </span>
-      )}
+      <span className="sidebar-nav-text min-w-0 flex-1 truncate">
+        <span className="block truncate">{label}</span>
+        {item.description ? (
+          <span className="sidebar-nav-description">
+            {item.description}
+          </span>
+        ) : null}
+      </span>
     </NavLink>
   )
 }
 
-export function Sidebar({ theme, toggleTheme, collapsed, setCollapsed }: SidebarProps) {
+export function Sidebar({ theme, toggleTheme, collapsed, setCollapsed, mobileOpen, onMobileClose }: SidebarProps) {
   const { t, toggleLanguage } = useI18n()
   const location = useLocation()
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => readCollapsedGroups() ?? createDefaultCollapsedGroups())
@@ -120,7 +124,7 @@ export function Sidebar({ theme, toggleTheme, collapsed, setCollapsed }: Sidebar
     children: NavItem[]
   }) => {
     const groupKey = `main:${group.id}`
-    const isOpen = !collapsedGroups.has(groupKey)
+    const isOpen = active || !collapsedGroups.has(groupKey)
     const GroupIcon = group.icon || children[0]?.icon
 
     return (
@@ -138,15 +142,11 @@ export function Sidebar({ theme, toggleTheme, collapsed, setCollapsed }: Sidebar
           data-tooltip={collapsed ? label : undefined}
         >
           {GroupIcon ? <GroupIcon className="sidebar-group-icon" aria-hidden="true" /> : null}
-          {!collapsed && (
-            <span className="sidebar-group-text min-w-0 flex-1">
-              <span className="block truncate">{label}</span>
-              {group.description ? <span className="sidebar-group-description">{group.description}</span> : null}
-            </span>
-          )}
-          {!collapsed && (
-            isOpen ? <ChevronDown className="sidebar-group-chevron" /> : <ChevronRight className="sidebar-group-chevron" />
-          )}
+          <span className="sidebar-group-text min-w-0 flex-1">
+            <span className="block truncate">{label}</span>
+            {group.description ? <span className="sidebar-group-description">{group.description}</span> : null}
+          </span>
+          {isOpen ? <ChevronDown className="sidebar-group-chevron" /> : <ChevronRight className="sidebar-group-chevron" />}
         </button>
 
         {isOpen ? (
@@ -157,6 +157,7 @@ export function Sidebar({ theme, toggleTheme, collapsed, setCollapsed }: Sidebar
                 item={item}
                 collapsed={collapsed}
                 active={isNavItemActive(location.pathname, item)}
+                onNavigate={onMobileClose}
               />
             ))}
           </div>
@@ -166,15 +167,27 @@ export function Sidebar({ theme, toggleTheme, collapsed, setCollapsed }: Sidebar
   }
 
   return (
+    <>
+      <button
+        type="button"
+        className={cn('sidebar-mobile-backdrop', mobileOpen && 'sidebar-mobile-backdrop-open')}
+        onClick={onMobileClose}
+        aria-label="关闭资源导航"
+        tabIndex={mobileOpen ? 0 : -1}
+      />
     <aside
       className={cn(
-        'newapi-sidebar flex h-screen shrink-0 flex-col border-r border-[var(--border)] bg-[var(--bg-surface)] transition-[width] duration-300 ease-out',
+        'newapi-sidebar flex h-screen shrink-0 flex-col border-r border-[var(--border)] bg-[var(--bg-surface)] transition-[width] duration-200 ease-out',
         collapsed ? 'newapi-sidebar-collapsed w-[72px]' : 'w-[286px]',
+        mobileOpen && 'newapi-sidebar-mobile-open',
       )}
       data-state={collapsed ? 'collapsed' : 'expanded'}
     >
       <div className={cn('sidebar-brand-row flex h-[68px] shrink-0 items-center px-5', collapsed && 'justify-center px-3')}>
         <BrandLogo collapsed={collapsed} />
+        <button type="button" className="sidebar-mobile-close" onClick={onMobileClose} aria-label="关闭资源导航">
+          <X className="h-4 w-4" />
+        </button>
       </div>
 
       <button
@@ -214,11 +227,9 @@ export function Sidebar({ theme, toggleTheme, collapsed, setCollapsed }: Sidebar
         >
           {theme === 'light' ? <Moon className="h-4 w-4" /> : theme === 'system' ? <Monitor className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
         </button>
-        {!collapsed && (
-          <span className="min-w-0 flex-1 truncate text-[0.8125rem] text-[var(--text-muted)]">
-            {theme === 'light' ? t('sidebar.theme.light') : theme === 'dark' ? t('sidebar.theme.dark') : t('sidebar.theme.system')}
-          </span>
-        )}
+        <span className="sidebar-theme-label min-w-0 flex-1 truncate text-[0.8125rem] text-[var(--text-muted)]">
+          {theme === 'light' ? t('sidebar.theme.light') : theme === 'dark' ? t('sidebar.theme.dark') : t('sidebar.theme.system')}
+        </span>
         <button
           type="button"
           onClick={toggleLanguage}
@@ -240,5 +251,6 @@ export function Sidebar({ theme, toggleTheme, collapsed, setCollapsed }: Sidebar
         </button>
       </div>
     </aside>
+    </>
   )
 }

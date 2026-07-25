@@ -10,6 +10,8 @@ export type AuthLoginResponse = {
   error?: string
 }
 
+let authRequirementRequest: Promise<AuthCheckResponse> | null = null
+
 export function hasAuthToken() {
   return Boolean(getAuthToken())
 }
@@ -18,8 +20,15 @@ export function persistAuthToken(token: string) {
   setAuthToken(token)
 }
 
-export async function checkAuthRequirement() {
-  return apiFetch('/auth/check') as Promise<AuthCheckResponse>
+export function checkAuthRequirement() {
+  if (!authRequirementRequest) {
+    authRequirementRequest = (apiFetch('/auth/check', { timeoutMs: 1_500 }) as Promise<AuthCheckResponse>)
+      .catch(error => {
+        authRequirementRequest = null
+        throw error
+      })
+  }
+  return authRequirementRequest
 }
 
 export async function loginWithPassword(password: string) {

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CheckCircle2, XCircle } from 'lucide-react'
 import { getTaskStatusText } from '@/lib/tasks'
-import { useI18n } from '@/lib/i18n-context'
+import { useI18n } from '@/lib/use-i18n'
 import {
   deleteAccount,
   getTask,

@@ -1,4 +1,4 @@
-import type { AccountRecord, JsonRecord, StatusVariant, TaskResponse } from '@/features/accounts'
+import type { AccountRecord, JsonRecord, StatusVariant } from '@/features/accounts'
 import { escapeCsvField, getAccountOverview, getCashierUrl, getPlanState } from '@/features/accounts'
 
 export type PlusPlanBadge = {
@@ -60,7 +60,12 @@ function asNumber(value: unknown, fallback = 0): number {
 }
 
 export function getPlusPlanName(acc: AccountRecord) {
-  return asString(getAccountOverview(acc).plan_name) || acc.plan_name || ''
+  const overview = getAccountOverview(acc)
+  return asString(overview.plan_name)
+    || acc.plan_name
+    || asString(overview.plan)
+    || asString(overview.membership_type)
+    || ''
 }
 
 export function getPlusPaidVia(acc: AccountRecord) {
@@ -125,12 +130,24 @@ export function buildPlusCsv(accounts: AccountRecord[]) {
   return [header, ...rows].join('\n')
 }
 
-export function extractPhoneBindResult(task: TaskResponse): PhoneBindResult | null {
+export function extractPhoneBindResult(task: { result?: unknown; data?: unknown }): PhoneBindResult | null {
   const result = asRecord(task.result)
   const data = result.data ?? task.data
   if (!data || typeof data !== 'object') return null
-  const candidate = data as PhoneBindResult
-  const phones = Array.isArray(candidate.phones) ? candidate.phones : []
+  const candidate = asRecord(data)
+  const phones = Array.isArray(candidate.phones)
+    ? candidate.phones
+      .filter(item => item && typeof item === 'object' && !Array.isArray(item))
+      .map(item => {
+        const phone = asRecord(item)
+        return {
+          phone: asString(phone.phone),
+          used: asNumber(phone.used),
+          success: asNumber(phone.success),
+          failed: asNumber(phone.failed),
+        }
+      })
+    : []
   return {
     ...candidate,
     success_count: asNumber(candidate.success_count),

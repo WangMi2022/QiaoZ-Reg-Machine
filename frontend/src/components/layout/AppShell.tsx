@@ -13,26 +13,38 @@ type AppShellProps = {
 
 export function AppShell({ theme, setTheme, toggleTheme }: AppShellProps) {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sidebar-collapsed') === 'true')
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
 
   useEffect(() => {
     localStorage.setItem('sidebar-collapsed', String(collapsed))
   }, [collapsed])
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[var(--bg-base)]">
+    <div className="app-shell">
       <a href="#main-content" className="skip-link">
         跳到主要内容
       </a>
-      <Sidebar theme={theme} toggleTheme={toggleTheme} collapsed={collapsed} setCollapsed={setCollapsed} />
-      <main id="main-content" className="min-w-0 flex-1 overflow-y-auto">
-        <div className="w-full min-w-0 px-3 py-3 sm:px-4 lg:px-5">
-          <TopNavbar collapsed={collapsed} setCollapsed={setCollapsed} />
-          <UpdateBanner />
+      <Sidebar
+        theme={theme}
+        toggleTheme={toggleTheme}
+        collapsed={collapsed}
+        setCollapsed={setCollapsed}
+        mobileOpen={mobileNavOpen}
+        onMobileClose={() => setMobileNavOpen(false)}
+      />
+      <div className="app-main">
+        <TopNavbar
+          collapsed={collapsed}
+          setCollapsed={setCollapsed}
+          onOpenMobileNav={() => setMobileNavOpen(true)}
+        />
+        <UpdateBanner />
+        <main id="main-content" className="app-workspace">
           <div className="newapi-content-stack">
             <AppRoutes theme={theme} setTheme={setTheme} />
           </div>
-        </div>
-      </main>
+        </main>
+      </div>
     </div>
   )
 }

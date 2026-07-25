@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import { Card } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
 
 export function DataTableShell({
@@ -12,12 +11,12 @@ export function DataTableShell({
   scrollClassName?: string
 }) {
   return (
-    <Card className={cn('min-h-0 overflow-hidden p-0 border border-[var(--border)] shadow-sm', className)}>
+    <section className={cn('data-table-shell min-h-0 overflow-hidden', className)}>
       <div className="flex h-full min-h-0 flex-col">
         <div className={cn('min-h-0 flex-1 overflow-auto', scrollClassName)}>
           {children}
         </div>
       </div>
-    </Card>
+    </section>
   )
 }

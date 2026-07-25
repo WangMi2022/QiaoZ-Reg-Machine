@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { BrandLogo } from '@/components/layout/BrandLogo'
-import { useI18n } from '@/lib/i18n-context'
+import { useI18n } from '@/lib/use-i18n'
 import { loginWithPassword, persistAuthToken } from '@/features/auth'
 
 type LoginScreenProps = {

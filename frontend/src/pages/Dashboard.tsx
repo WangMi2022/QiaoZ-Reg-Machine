@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getPlatforms } from '@/lib/app-data'
 import { translateAccountStatus } from '@/lib/i18n'
-import { useI18n } from '@/lib/i18n-context'
+import { useI18n } from '@/lib/use-i18n'
 import { Badge } from '@/components/ui/badge'
 import { RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'

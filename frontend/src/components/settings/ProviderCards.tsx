@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from 'react'
-import { useI18n } from '@/lib/i18n-context'
+import { useI18n } from '@/lib/use-i18n'
 import type { TranslationKey } from '@/lib/i18n'
-import type { ProviderOption, ProviderSetting } from '@/lib/config-options'
+import type { ChoiceOption, ProviderOption, ProviderSetting } from '@/lib/config-options'
+import type { ProviderSettingTestResponse } from '@/features/settings'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { MailboxReceiveRuleBadge, MailboxReceiveRuleInline } from '@/lib/mailbox-receive-rules'
@@ -21,6 +22,34 @@ const CATEGORY_GROUPS = [
   { key: 'thirdparty', labelKey: 'providers.category.thirdparty', descKey: 'providers.category.thirdpartyDesc' },
   { key: 'custom', labelKey: 'providers.category.custom', descKey: 'providers.category.customDesc' },
 ] satisfies Array<{ key: string; labelKey: TranslationKey; descKey: TranslationKey }>
+
+function getErrorMessage(error: unknown, fallback: string) {
+  return error instanceof Error && error.message ? error.message : fallback
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value))
+}
+
+function extractAsyncItems(payload: unknown): unknown[] {
+  if (Array.isArray(payload)) return payload
+  if (!isRecord(payload)) return []
+  for (const key of ['countries', 'services', 'data']) {
+    if (Array.isArray(payload[key])) return payload[key]
+  }
+  return []
+}
+
+function toChoiceOption(item: unknown, valueKey: string, labelKey: string): ChoiceOption | null {
+  if (!isRecord(item)) {
+    const value = String(item ?? '')
+    return value ? { value, label: value } : null
+  }
+  const value = String(item[valueKey] ?? item.id ?? item.country ?? '')
+  if (!value) return null
+  const label = String(item[labelKey] ?? item.name ?? item.title ?? item.eng ?? value)
+  return { value, label: label ? `${label} (${value})` : value }
+}
 
 /* ------------------------------------------------------------------ */
 /*  Toggle                                                             */
@@ -136,7 +165,7 @@ function EditModal({
   onClose: () => void; onSaved: () => void
 }) {
   const { t } = useI18n()
-  const fields = provider.fields || []
+  const fields = provider.fields
   const [form, setForm] = useState<Record<string, string>>(() => {
     const data: Record<string, string> = {}
     for (const field of fields) {
@@ -148,41 +177,31 @@ function EditModal({
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [testing, setTesting] = useState(false)
-  const [testResult, setTestResult] = useState<{ ok: boolean; message?: string; error?: string } | null>(null)
-  const [asyncOptions, setAsyncOptions] = useState<Record<string, Array<{ value: string; label: string }>>>({})
+  const [testResult, setTestResult] = useState<ProviderSettingTestResponse | null>(null)
+  const [asyncOptions, setAsyncOptions] = useState<Record<string, ChoiceOption[]>>({})
   const [asyncLoading, setAsyncLoading] = useState<Record<string, boolean>>({})
+  const requestedAsyncFieldsRef = useRef(new Set<string>())
 
   // 加载 async-select 字段的选项
   useEffect(() => {
     for (const field of fields) {
-      if (field.type === 'async-select' && field.asyncUrl && !asyncOptions[field.key]) {
+      if (field.type === 'async-select' && field.asyncUrl && !requestedAsyncFieldsRef.current.has(field.key)) {
+        requestedAsyncFieldsRef.current.add(field.key)
         setAsyncLoading(prev => ({ ...prev, [field.key]: true }))
         fetchProviderAsyncOptions(field.asyncUrl)
-          .then((data: any) => {
+          .then((data) => {
             const valueKey = field.asyncValueKey || 'value'
             const labelKey = field.asyncLabelKey || 'label'
-            // 支持多种响应格式
-            let items: any[] = []
-            if (Array.isArray(data)) items = data
-            else if (data?.countries) items = data.countries
-            else if (data?.services) items = data.services
-            else if (data?.data) items = Array.isArray(data.data) ? data.data : []
-
-            const options = items.map((item: any) => {
-              if (typeof item === 'object') {
-                const v = String(item[valueKey] ?? item.id ?? item.country ?? '')
-                const l = String(item[labelKey] ?? item.name ?? item.title ?? item.eng ?? v)
-                return { value: v, label: l ? `${l} (${v})` : v }
-              }
-              return { value: String(item), label: String(item) }
-            }).filter(o => o.value)
+            const options = extractAsyncItems(data)
+              .map(item => toChoiceOption(item, valueKey, labelKey))
+              .filter((option): option is ChoiceOption => option !== null)
             setAsyncOptions(prev => ({ ...prev, [field.key]: options }))
           })
           .catch(() => setAsyncOptions(prev => ({ ...prev, [field.key]: [] })))
           .finally(() => setAsyncLoading(prev => ({ ...prev, [field.key]: false })))
       }
     }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [fields])
 
   const handleSave = async () => {
     const config: Record<string, string> = {}
@@ -228,8 +247,8 @@ function EditModal({
           config, auth,
       })
       setTestResult(result)
-    } catch (e: any) {
-      setTestResult({ ok: false, error: e.message || t('providers.testRequestFailed') })
+    } catch (error: unknown) {
+      setTestResult({ ok: false, error: getErrorMessage(error, t('providers.testRequestFailed')) })
     } finally {
       setTesting(false)
     }
@@ -352,7 +371,7 @@ export default function ProviderCards({ providerType, catalog, settings, onReloa
   const { t } = useI18n()
   const [editTarget, setEditTarget] = useState<{ provider: ProviderOption; setting: ProviderSetting | null } | null>(null)
   const [loading, setLoading] = useState<Record<string, boolean>>({})
-  const [testResults, setTestResults] = useState<Record<string, { ok: boolean; message?: string; error?: string }>>({})
+  const [testResults, setTestResults] = useState<Record<string, ProviderSettingTestResponse>>({})
   const [testingKeys, setTestingKeys] = useState<Record<string, boolean>>({})
 
   const settingsMap: Record<string, ProviderSetting> = {}
@@ -410,8 +429,11 @@ export default function ProviderCards({ providerType, catalog, settings, onReloa
           auth: setting.auth || {},
       })
       setTestResults(p => ({ ...p, [key]: result }))
-    } catch (e: any) {
-      setTestResults(p => ({ ...p, [key]: { ok: false, error: e.message || t('providers.testFailed') } }))
+    } catch (error: unknown) {
+      setTestResults(p => ({
+        ...p,
+        [key]: { ok: false, error: getErrorMessage(error, t('providers.testFailed')) },
+      }))
     } finally {
       setTestingKeys(p => ({ ...p, [key]: false }))
     }
@@ -424,9 +446,9 @@ export default function ProviderCards({ providerType, catalog, settings, onReloa
     await deleteProviderSettingConfig(Number(setting.id))
     // Delete the definition (only works for non-builtin)
     const def = catalog.find(p => p.value === provider.value)
-    if (def && !def.is_builtin && (def as any).id) {
+    if (def && !def.is_builtin && def.id) {
       try {
-        await deleteProviderDefinition(Number((def as any).id))
+        await deleteProviderDefinition(Number(def.id))
       } catch {
         // definition delete may fail if it's builtin, ignore
       }

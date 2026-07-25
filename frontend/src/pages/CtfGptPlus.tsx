@@ -1,10 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { getConfig, getConfigOptions, getPlatforms } from "@/lib/app-data";
-import { getCaptchaStrategyLabel } from "@/lib/config-options";
+import {
+  getConfig,
+  getConfigOptions,
+  getPlatforms,
+  type AppConfig,
+  type PlatformDefinition,
+} from "@/lib/app-data";
+import {
+  getCaptchaStrategyLabel,
+  type ConfigOptionsResponse,
+  type ProviderSetting,
+} from "@/lib/config-options";
 import { triggerBrowserDownload } from "@/lib/utils";
 import { formatDateTime, translateAccountStatus } from "@/lib/i18n";
-import { useI18n } from "@/lib/i18n-context";
+import { useI18n } from "@/lib/use-i18n";
 import {
   buildExecutorOptions,
   buildRegistrationOptions,
@@ -28,8 +38,25 @@ import {
   startCtfPaymentLinkTask,
   startCtfPhoneBindTask,
   startCtfRegisterTask,
+  type CtfAccountRecord,
   type CtfExportFormat,
+  type CtfTaskResponse,
 } from "@/features/ctf-plus";
+import {
+  getAccountOverview,
+  getCashierUrl,
+  getDisplayBadges,
+  getDisplayStatus,
+  getPlanState,
+  type JsonRecord,
+} from "@/features/accounts";
+import {
+  extractPhoneBindResult,
+  getPlusPlanName as getPlanName,
+  isPlusPhoneBound as isPhoneBound,
+  type CodexOAuthPrompt,
+  type PhoneBindResult,
+} from "@/features/plus-manager";
 import { KpiCard, MetricGrid, PageToolbar, SectionCard, StateNotice } from "@/components/layout/PageBlocks";
 import { TaskLogPanel } from "@/components/tasks/TaskLogPanel";
 import { Badge } from "@/components/ui/badge";
@@ -84,7 +111,7 @@ const BROWSER_MODE_OPTIONS = [
   { value: "bitbrowser_headless", label: "BitBrowser 后台" },
 ];
 
-const EMPTY_CONFIG_OPTIONS = {
+const EMPTY_CONFIG_OPTIONS: ConfigOptionsResponse = {
   mailbox_providers: [],
   captcha_providers: [],
   mailbox_settings: [],
@@ -95,99 +122,24 @@ const EMPTY_CONFIG_OPTIONS = {
   oauth_provider_options: [],
 };
 
-function getAccountOverview(acc: any) {
-  return acc?.overview && typeof acc.overview === "object" ? acc.overview : {};
+function isRecord(value: unknown): value is JsonRecord {
+  return Boolean(value && typeof value === "object" && !Array.isArray(value));
 }
 
-function getDisplaySummary(acc: any) {
-  return acc?.display_summary && typeof acc.display_summary === "object"
-    ? acc.display_summary
-    : {};
+function getErrorMessage(error: unknown, fallback: string) {
+  if (error instanceof Error && error.message) return error.message;
+  if (isRecord(error) && typeof error.message === "string" && error.message) {
+    return error.message;
+  }
+  return fallback;
 }
 
-function getLifecycleStatus(acc: any) {
-  return (
-    getDisplaySummary(acc)?.status?.lifecycle ||
-    acc?.lifecycle_status ||
-    "registered"
-  );
+function isCtfExported(acc: CtfAccountRecord) {
+  const data = getAccountOverview(acc).ctf_gpt_plus;
+  return isRecord(data) && data.exported === true;
 }
 
-function getPlanState(acc: any) {
-  return (
-    getDisplaySummary(acc)?.status?.plan_state ||
-    acc?.plan_state ||
-    acc?.overview?.plan_state ||
-    "unknown"
-  );
-}
-
-function getPlanName(acc: any) {
-  const overview = getAccountOverview(acc);
-  return (
-    acc?.plan_name ||
-    overview?.plan_name ||
-    overview?.plan ||
-    overview?.membership_type ||
-    ""
-  );
-}
-
-function getDisplayStatus(acc: any) {
-  return (
-    getDisplaySummary(acc)?.status?.display ||
-    acc?.display_status ||
-    acc?.plan_state ||
-    getLifecycleStatus(acc)
-  );
-}
-
-function getCashierUrl(acc: any) {
-  const overview = getAccountOverview(acc);
-  return overview?.cashier_url || acc?.cashier_url || "";
-}
-
-function getDisplayBadges(acc: any) {
-  const badges = getDisplaySummary(acc)?.badges;
-  return Array.isArray(badges) ? badges : [];
-}
-
-function isPhoneBound(acc: any) {
-  const binding = getAccountOverview(acc)?.phone_binding;
-  return Boolean(
-    binding && typeof binding === "object" && binding.status === "bound",
-  );
-}
-
-function isCtfExported(acc: any) {
-  const data = getAccountOverview(acc)?.ctf_gpt_plus;
-  return Boolean(data && typeof data === "object" && data.exported === true);
-}
-
-// 历史遗留：原来用于"只展示完成过 CTF Plus 链路的账户"。现在列表加载所有
-// chatgpt 账号，不再使用此过滤。保留函数体方便回滚，加 ``void`` 关闭 TS6133。
-function isPlusAccount(acc: any) {
-  const overview = getAccountOverview(acc);
-  const chips = Array.isArray(overview?.chips) ? overview.chips.join(" ") : "";
-  const planText = [
-    getPlanState(acc),
-    getPlanName(acc),
-    overview?.plan,
-    overview?.membership_type,
-    chips,
-  ]
-    .join(" ")
-    .toLowerCase();
-  if (planText.includes("plus") || planText.includes("team")) return true;
-  if (getPlanState(acc) === "subscribed") return true;
-  // free / expired 状态但有 cashier_url（曾经下过单 / 走过 CTF）也保留
-  if (getCashierUrl(acc)) return true;
-  if (planText.includes("free") || planText.includes("expired")) return true;
-  return false;
-}
-void isPlusAccount;
-
-function getDefaultProviderKey(settings: any[] = []) {
+function getDefaultProviderKey(settings: ProviderSetting[] = []) {
   return (
     settings.find((item) => item.is_default)?.provider_key ||
     settings[0]?.provider_key ||
@@ -219,7 +171,7 @@ function GeneratePlusModal({
   reuseAccountId,
   reuseAccountEmail,
 }: {
-  platformMeta: any;
+  platformMeta: PlatformDefinition | null;
   onClose: () => void;
   onDone: () => void;
   // 传入时表示"复用已选账号生成支付链接"模式：跳过注册，直接调
@@ -229,8 +181,8 @@ function GeneratePlusModal({
   reuseAccountEmail?: string;
 }) {
   const { t, language } = useI18n();
-  const [config, setConfig] = useState<Record<string, any>>({});
-  const [configOptions, setConfigOptions] = useState<any>(EMPTY_CONFIG_OPTIONS);
+  const [config, setConfig] = useState<AppConfig>({});
+  const [configOptions, setConfigOptions] = useState<ConfigOptionsResponse>(EMPTY_CONFIG_OPTIONS);
   const [configLoading, setConfigLoading] = useState(true);
   const [count, setCount] = useState(1);
   const [concurrency, setConcurrency] = useState(1);
@@ -247,21 +199,25 @@ function GeneratePlusModal({
   const [error, setError] = useState("");
   const openedTaskIdsRef = useRef<Set<string>>(new Set());
 
-  const supportedExecutors: string[] = platformMeta?.supported_executors || [];
+  const supportedExecutors = useMemo(
+    () => platformMeta?.supported_executors || [],
+    [platformMeta],
+  );
   const registrationOptions = useMemo(
     () => buildRegistrationOptions(platformMeta, language),
     [platformMeta, language],
   );
   const reusableBrowser = hasReusableOAuthBrowser(config);
-  const executorOptions = buildExecutorOptions(
+  const executorOptions = useMemo(() => buildExecutorOptions(
     selection.identityProvider,
     supportedExecutors,
     reusableBrowser,
     platformMeta?.supported_executor_options || [],
     language,
-  );
-  const enabledExecutorOptions = executorOptions.filter(
-    (option) => !option.disabled,
+  ), [language, platformMeta?.supported_executor_options, reusableBrowser, selection.identityProvider, supportedExecutors]);
+  const enabledExecutorOptions = useMemo(
+    () => executorOptions.filter((option) => !option.disabled),
+    [executorOptions],
   );
   const selectedRegistration = registrationOptions.find(
     (option) =>
@@ -391,7 +347,7 @@ function GeneratePlusModal({
   };
 
   const applyTerminalTask = useCallback(
-    async (latest: any) => {
+    async (latest: CtfTaskResponse) => {
       const latestStatus = String(latest?.status || "");
       setTaskStatus(latestStatus);
       const latestTaskId = String(
@@ -403,11 +359,11 @@ function GeneratePlusModal({
         !openedTaskIdsRef.current.has(latestTaskId)
       ) {
         openedTaskIdsRef.current.add(latestTaskId);
-        const urls = Array.isArray(latest?.cashier_urls)
-          ? latest.cashier_urls
+        const urls = Array.isArray(latest.cashier_urls)
+          ? latest.cashier_urls.filter((url): url is string => typeof url === "string")
           : [];
         if (urls.length > 0) {
-          urls.forEach((url: string) => window.open(url, "_blank"));
+          urls.forEach((url) => window.open(url, "_blank"));
         }
         onDone();
       }
@@ -423,7 +379,7 @@ function GeneratePlusModal({
     if (reuseAccountId) {
       setStarting(true);
       try {
-        const params: Record<string, any> = {
+        const params: JsonRecord = {
           plan: "plus",
           country: payment.country,
           currency: payment.currency,
@@ -454,8 +410,8 @@ function GeneratePlusModal({
         // payment_link 是 async action，后端返回 task 元信息。
         setTaskId(String(created?.task_id || created?.id || ""));
         setTaskStatus(String(created?.status || "pending"));
-      } catch (exc: any) {
-        setError(exc?.message || t("login.requestFailed"));
+      } catch (error: unknown) {
+        setError(getErrorMessage(error, t("login.requestFailed")));
       } finally {
         setStarting(false);
       }
@@ -488,7 +444,7 @@ function GeneratePlusModal({
     }
     setStarting(true);
     try {
-      const extra: Record<string, any> = {
+      const extra: JsonRecord = {
         identity_provider: selection.identityProvider,
         oauth_provider: selection.oauthProvider,
         oauth_email_hint: config.oauth_email_hint,
@@ -543,8 +499,8 @@ function GeneratePlusModal({
       });
       setTaskId(String(created?.task_id || created?.id || ""));
       setTaskStatus(String(created?.status || "pending"));
-    } catch (exc: any) {
-      setError(exc?.message || t("login.requestFailed"));
+    } catch (error: unknown) {
+      setError(getErrorMessage(error, t("login.requestFailed")));
     } finally {
       setStarting(false);
     }
@@ -1072,8 +1028,8 @@ function GeneratePlusModal({
 
 export default function CtfGptPlus() {
   const { t, language } = useI18n();
-  const [platforms, setPlatforms] = useState<any[]>([]);
-  const [accounts, setAccounts] = useState<any[]>([]);
+  const [platforms, setPlatforms] = useState<PlatformDefinition[]>([]);
+  const [accounts, setAccounts] = useState<CtfAccountRecord[]>([]);
   const [total, setTotal] = useState(0);
   // 保留 ``total`` 变量是为兼容老 setTotal 调用（即便 UI 暂时不展示数量），
   // 加个 ``void`` 让 tsc strict 不报 unused warning。
@@ -1087,7 +1043,7 @@ export default function CtfGptPlus() {
   const [phoneLines, setPhoneLines] = useState("");
   const [binding, setBinding] = useState(false);
   const [bindTaskId, setBindTaskId] = useState("");
-  const [bindResult, setBindResult] = useState<any>(null);
+  const [bindResult, setBindResult] = useState<PhoneBindResult | null>(null);
   const [bindFilter, setBindFilter] = useState<"all" | "bound" | "unbound">(
     "all",
   );
@@ -1099,7 +1055,7 @@ export default function CtfGptPlus() {
   const [browserMode, setBrowserMode] = useState("camoufox_headed");
   const [actionConcurrency, setActionConcurrency] = useState(1);
   const [oauthTaskId, setOauthTaskId] = useState("");
-  const [oauthModal, setOauthModal] = useState<any>(null);
+  const [oauthModal, setOauthModal] = useState<CodexOAuthPrompt | null>(null);
   const [oauthCallbackUrl, setOauthCallbackUrl] = useState("");
   const [oauthBusy, setOauthBusy] = useState(false);
   const [quotaBusy, setQuotaBusy] = useState(false);
@@ -1119,7 +1075,7 @@ export default function CtfGptPlus() {
   }, [search]);
 
   const platformMeta = useMemo(
-    () => platforms.find((item: any) => item.name === "chatgpt") || null,
+    () => platforms.find((item) => item.name === "chatgpt") || null,
     [platforms],
   );
 
@@ -1137,8 +1093,8 @@ export default function CtfGptPlus() {
       });
       setAccounts(items);
       setTotal(items.length);
-    } catch (exc: any) {
-      setError(exc?.message || t("login.requestFailed"));
+    } catch (error: unknown) {
+      setError(getErrorMessage(error, t("login.requestFailed")));
       setAccounts([]);
       setTotal(0);
     } finally {
@@ -1237,8 +1193,8 @@ export default function CtfGptPlus() {
         concurrency: Math.max(Number(actionConcurrency || 1), 1),
       });
       setBindTaskId(result.task_id || result.id || "");
-    } catch (exc: any) {
-      setError(exc?.message || t("login.requestFailed"));
+    } catch (error: unknown) {
+      setError(getErrorMessage(error, t("login.requestFailed")));
       setBinding(false);
     }
   };
@@ -1248,7 +1204,7 @@ export default function CtfGptPlus() {
     setBinding(false);
     try {
       const task = await fetchCtfTask(bindTaskId);
-      const result = task?.result?.data || task?.data;
+      const result = extractPhoneBindResult(task);
       if (result) setBindResult(result);
       setShowBind(false);
       setBindTaskId("");
@@ -1273,8 +1229,8 @@ export default function CtfGptPlus() {
       await markExportStatus(ids, true);
       setSelectedIds(new Set());
       await load();
-    } catch (exc: any) {
-      setError(exc?.message || t("login.requestFailed"));
+    } catch (error: unknown) {
+      setError(getErrorMessage(error, t("login.requestFailed")));
     }
   };
 
@@ -1288,8 +1244,8 @@ export default function CtfGptPlus() {
     try {
       await markExportStatus([id], exported);
       await load();
-    } catch (exc: any) {
-      setError(exc?.message || t("login.requestFailed"));
+    } catch (error: unknown) {
+      setError(getErrorMessage(error, t("login.requestFailed")));
     }
   };
 
@@ -1311,7 +1267,6 @@ export default function CtfGptPlus() {
       const updated = Number(result?.updated || 0);
       const total = Array.isArray(result?.items) ? result.items.length : 0;
       const timedOut = Number(result?.timed_out || 0);
-      // eslint-disable-next-line no-console
       console.info(
         `[refreshQuota] ${updated}/${total} 已刷新, ${timedOut} 超时`,
         result,
@@ -1322,8 +1277,8 @@ export default function CtfGptPlus() {
         );
       }
       await load();
-    } catch (exc: any) {
-      setError(exc?.message || t("login.requestFailed"));
+    } catch (error: unknown) {
+      setError(getErrorMessage(error, t("login.requestFailed")));
     } finally {
       setQuotaBusy(false);
     }
@@ -1345,8 +1300,8 @@ export default function CtfGptPlus() {
         concurrency: Math.max(Number(actionConcurrency || 1), 1),
       });
       setOauthTaskId(data.task_id || data.id || "");
-    } catch (exc: any) {
-      setError(exc?.message || t("login.requestFailed"));
+    } catch (error: unknown) {
+      setError(getErrorMessage(error, t("login.requestFailed")));
     } finally {
       setOauthBusy(false);
     }
@@ -1368,8 +1323,8 @@ export default function CtfGptPlus() {
       setOauthCallbackUrl("");
       setSelectedIds(new Set());
       await load();
-    } catch (exc: any) {
-      setError(exc?.message || t("login.requestFailed"));
+    } catch (error: unknown) {
+      setError(getErrorMessage(error, t("login.requestFailed")));
     } finally {
       setOauthBusy(false);
     }
@@ -1536,7 +1491,7 @@ export default function CtfGptPlus() {
                       </tr>
                     </thead>
                     <tbody>
-                      {(bindResult.phones || []).map((item: any) => (
+                      {(bindResult.phones || []).map((item) => (
                         <tr
                           key={item.phone}
                           className="border-t border-[var(--border)]/40"
@@ -1960,7 +1915,7 @@ export default function CtfGptPlus() {
                           <div className="mt-1.5 flex flex-wrap gap-1">
                             {displayBadges
                               .slice(0, 3)
-                              .map((badge: any, index: number) => (
+                              .map((badge, index) => (
                                 <span
                                   key={`${badge?.label || "badge"}-${index}`}
                                   className="rounded border border-[var(--border)]/50 bg-[var(--bg-pane)]/40 px-1 py-0.5 text-[11px] text-[var(--text-muted)]"
@@ -1994,7 +1949,7 @@ export default function CtfGptPlus() {
                             {acc.password}
                           </span>
                           <button
-                            onClick={() => copyText(acc.password)}
+                            onClick={() => copyText(acc.password || "")}
                             className="opacity-0 transition-opacity group-hover:opacity-100 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                           >
                             <Copy className="h-3 w-3" />

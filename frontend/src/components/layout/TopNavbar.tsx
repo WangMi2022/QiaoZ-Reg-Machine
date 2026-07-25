@@ -1,59 +1,62 @@
-import { useLocation } from 'react-router-dom'
-import { Bell, ChevronRight, CircleHelp, Languages, Menu, Search, UserRound } from 'lucide-react'
-import { getPageLabel } from '@/config/navigation'
-import { useI18n } from '@/lib/i18n-context'
+import { Link, useLocation } from 'react-router-dom'
+import { Bell, Menu, PanelLeftClose, Settings2 } from 'lucide-react'
+import { getPageLabel, getPageSection } from '@/config/navigation'
+import { useI18n } from '@/lib/use-i18n'
+import { GlobalSearch } from './GlobalSearch'
 
 type TopNavbarProps = {
   collapsed: boolean
   setCollapsed: (value: boolean) => void
+  onOpenMobileNav: () => void
 }
 
-export function TopNavbar({ collapsed, setCollapsed }: TopNavbarProps) {
-  const { t, toggleLanguage } = useI18n()
+export function TopNavbar({ collapsed, setCollapsed, onOpenMobileNav }: TopNavbarProps) {
+  const { t } = useI18n()
   const location = useLocation()
   const title = getPageLabel(location.pathname, t)
+  const section = getPageSection(location.pathname)
 
   return (
     <header className="newapi-navbar">
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="navbar-leading">
         <button
           type="button"
-          onClick={() => setCollapsed(!collapsed)}
-          className="newapi-icon-btn"
-          aria-label={collapsed ? t('sidebar.expand') : t('sidebar.collapse')}
-          title={collapsed ? t('sidebar.expand') : t('sidebar.collapse')}
+          onClick={onOpenMobileNav}
+          className="newapi-icon-btn navbar-mobile-menu"
+          aria-label="打开资源导航"
+          title="打开资源导航"
         >
           <Menu className="h-4 w-4" />
         </button>
-        <div className="hidden min-w-0 items-center gap-2 text-xs text-[var(--text-muted)] md:flex">
-          <span>控制台</span>
-          <ChevronRight className="h-4 w-4" />
-          <span className="truncate font-medium text-[var(--text-heading)]">{title}</span>
+        <button
+          type="button"
+          onClick={() => setCollapsed(!collapsed)}
+          className="newapi-icon-btn navbar-desktop-menu"
+          aria-label={collapsed ? t('sidebar.expand') : t('sidebar.collapse')}
+          title={collapsed ? t('sidebar.expand') : t('sidebar.collapse')}
+        >
+          {collapsed ? <Menu className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+        </button>
+        <div className="navbar-context">
+          <span>{section}</span>
+          <strong>{title}</strong>
         </div>
       </div>
 
-      <label className="newapi-search" aria-label="Search">
-        <Search className="h-4 w-4 text-[var(--text-muted)]" />
-        <input
-          aria-label="Search"
-          placeholder="搜索账号、任务或设置..."
-          className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-[var(--text-muted)]"
-        />
-      </label>
+      <GlobalSearch />
 
-      <div className="flex items-center gap-1.5">
-        <button type="button" onClick={toggleLanguage} className="newapi-icon-btn" title={t('sidebar.languageToggle')} aria-label={t('sidebar.languageToggle')}>
-          <Languages className="h-4 w-4" />
-        </button>
-        <button type="button" className="newapi-icon-btn" aria-label="帮助">
-          <CircleHelp className="h-4 w-4" />
-        </button>
-        <button type="button" className="newapi-icon-btn" aria-label="通知">
+      <div className="navbar-actions">
+        <Link to="/history" className="navbar-status" aria-label="查看任务历史">
+          <span className="navbar-status-dot" />
+          <span>系统正常</span>
+        </Link>
+        <Link to="/history" className="newapi-icon-btn" aria-label="任务通知" title="任务通知">
           <Bell className="h-4 w-4" />
-        </button>
-        <button type="button" className="newapi-avatar-btn" aria-label="用户">
-          <UserRound className="h-4 w-4" />
-        </button>
+        </Link>
+        <Link to="/settings/general" className="newapi-icon-btn" aria-label="系统设置" title="系统设置">
+          <Settings2 className="h-4 w-4" />
+        </Link>
+        <Link to="/settings/about" className="newapi-avatar-btn" aria-label="关于 QiaoZ" title="关于 QiaoZ">QZ</Link>
       </div>
     </header>
   )

@@ -1,24 +1,14 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import {
-  DEFAULT_LANGUAGE,
   LANGUAGE_STORAGE_KEY,
   getStoredLanguage,
   normalizeLanguage,
   translate,
   type Language,
-  type TranslationKey,
 } from '@/lib/i18n'
-
-type I18nContextValue = {
-  language: Language
-  setLanguage: (language: Language) => void
-  toggleLanguage: () => void
-  t: (key: TranslationKey, params?: Record<string, string | number>) => string
-}
-
-const I18nContext = createContext<I18nContextValue | null>(null)
+import { I18nContext, type I18nContextValue } from '@/lib/i18n-state'
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [language, setLanguageState] = useState<Language>(() => getStoredLanguage())
@@ -44,17 +34,4 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   }), [language, setLanguage, toggleLanguage])
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>
-}
-
-export function useI18n() {
-  const value = useContext(I18nContext)
-  if (!value) {
-    return {
-      language: DEFAULT_LANGUAGE,
-      setLanguage: () => {},
-      toggleLanguage: () => {},
-      t: (key, params) => translate(key, DEFAULT_LANGUAGE, params),
-    } satisfies I18nContextValue
-  }
-  return value
 }

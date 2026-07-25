@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 
 import { getTaskStatusText, isTerminalTaskStatus } from "@/lib/tasks";
-import { useI18n } from "@/lib/i18n-context";
+import { useI18n } from "@/lib/use-i18n";
 import { fetchTaskDetail, getTaskLogStreamUrl, listTaskEvents } from "@/features/tasks";
 
 /**
@@ -23,6 +23,20 @@ type LogGroup = {
   events: LogEvent[];
 };
 
+type TaskProgressDetail = {
+  total: number;
+  current: number;
+  label: string;
+};
+
+type TaskDetail = {
+  status: string;
+  progress: string;
+  progressDetail: TaskProgressDetail;
+  error: string;
+  errors: string[];
+};
+
 const MAIN_GROUP_ID = "__main__";
 
 function classifyLine(line: string): string {
@@ -32,7 +46,38 @@ function classifyLine(line: string): string {
   return "text-[var(--text-secondary)]";
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value && typeof value === "object" && !Array.isArray(value));
+}
+
+function normalizeTaskDetail(payload: Record<string, unknown>): TaskDetail {
+  const progress = isRecord(payload.progress_detail) ? payload.progress_detail : {};
+  return {
+    status: String(payload.status || ""),
+    progress: String(payload.progress || ""),
+    progressDetail: {
+      total: Number(progress.total || 0),
+      current: Number(progress.current || 0),
+      label: String(progress.label || ""),
+    },
+    error: typeof payload.error === "string" ? payload.error : "",
+    errors: Array.isArray(payload.errors)
+      ? payload.errors.filter((item): item is string => typeof item === "string")
+      : [],
+  };
+}
+
 export function TaskLogPanel({
+  taskId,
+  onDone,
+}: {
+  taskId: string;
+  onDone: (status: string) => void;
+}) {
+  return <TaskLogSession key={taskId} taskId={taskId} onDone={onDone} />;
+}
+
+function TaskLogSession({
   taskId,
   onDone,
 }: {
@@ -41,7 +86,7 @@ export function TaskLogPanel({
 }) {
   const { t, language } = useI18n();
   const [events, setEvents] = useState<LogEvent[]>([]);
-  const [task, setTask] = useState<any | null>(null);
+  const [task, setTask] = useState<TaskDetail | null>(null);
   const [doneStatus, setDoneStatus] = useState<string | null>(null);
   // 折叠状态：默认全展开（undefined / false 都视为展开）
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
@@ -58,40 +103,33 @@ export function TaskLogPanel({
 
   useEffect(() => {
     if (!taskId) return;
-    seenEventIdsRef.current = new Set();
-    cursorRef.current = 0;
-    doneRef.current = false;
-    sseHealthyRef.current = false;
-    setEvents([]);
-    setTask(null);
-    setDoneStatus(null);
-    setCollapsed({});
 
-    const pushEvent = (payload: any) => {
-      const eventId = Number(payload?.id || 0);
+    const pushEvent = (payload: unknown) => {
+      const record = isRecord(payload) ? payload : {};
+      const eventId = Number(record.id || 0);
       if (eventId && seenEventIdsRef.current.has(eventId)) return;
       if (eventId) {
         seenEventIdsRef.current.add(eventId);
         cursorRef.current = Math.max(cursorRef.current, eventId);
       }
-      if (payload?.line) {
-        const detail = payload?.detail || {};
+      if (record.line) {
+        const detail = isRecord(record.detail) ? record.detail : {};
         setEvents((prev) => [
           ...prev,
           {
             id: eventId || prev.length + 1,
-            line: String(payload.line),
-            subtaskId: String(detail?.subtask_id || ""),
-            subtaskLabel: String(detail?.subtask_label || ""),
+            line: String(record.line),
+            subtaskId: String(detail.subtask_id || ""),
+            subtaskLabel: String(detail.subtask_label || ""),
           },
         ]);
       }
-      if (payload?.done && !doneRef.current) {
+      if (record.done && !doneRef.current) {
         doneRef.current = true;
         sseHealthyRef.current = false;
         eventSourceRef.current?.close();
         eventSourceRef.current = null;
-        const nextStatus = payload.status || "succeeded";
+        const nextStatus = String(record.status || "succeeded");
         setDoneStatus(nextStatus);
         onDoneRef.current(nextStatus);
       }
@@ -99,7 +137,7 @@ export function TaskLogPanel({
 
     const syncTask = async () => {
       const latest = await fetchTaskDetail(taskId);
-      setTask(latest);
+      setTask(normalizeTaskDetail(latest));
       const latestStatus = String(latest.status || "");
       if (isTerminalTaskStatus(latestStatus) && !doneRef.current) {
         pushEvent({ done: true, status: latestStatus });
@@ -189,15 +227,15 @@ export function TaskLogPanel({
   };
 
   const currentStatus = doneStatus || task?.status || "running";
-  const progress = task?.progress_detail || {};
-  const progressTotal = Number(progress.total || 0);
-  const progressCurrent = Number(progress.current || 0);
+  const progress = task?.progressDetail;
+  const progressTotal = progress?.total || 0;
+  const progressCurrent = progress?.current || 0;
   const progressPercent =
     progressTotal > 0
       ? Math.min(100, Math.round((progressCurrent / progressTotal) * 100))
       : 0;
   const errorText =
-    task?.error || (Array.isArray(task?.errors) ? task.errors[0] : "");
+    task?.error || task?.errors[0] || "";
   // SMS_POOL_EXHAUSTED 是后端约定的"号码不可用"标记前缀，渲染成更友好
   // 的中文（用户诉求："号池没号结束当前线程，并且前端弹窗此号码不可用"）
   const friendlyError = String(errorText || "").includes("SMS_POOL_EXHAUSTED")
@@ -234,7 +272,7 @@ export function TaskLogPanel({
             {t("taskLog.progress")}
           </div>
           <div className="mt-1 text-sm font-semibold text-[var(--text-primary)]">
-            {progress.label || task?.progress || "0/0"}
+            {progress?.label || task?.progress || "0/0"}
           </div>
         </div>
         <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-hover)] px-4 py-3">

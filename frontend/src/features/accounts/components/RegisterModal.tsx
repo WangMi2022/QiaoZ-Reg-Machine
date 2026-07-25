@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { getConfig, getConfigOptions } from '@/lib/app-data'
+import { getConfig, getConfigOptions, type AppConfig } from '@/lib/app-data'
 import type { ConfigOptionsResponse, ProviderSetting } from '@/lib/config-options'
 import { getCaptchaStrategyLabel } from '@/lib/config-options'
 import { formatDateTime } from '@/lib/i18n'
-import { useI18n } from '@/lib/i18n-context'
+import { useI18n } from '@/lib/use-i18n'
 import { buildExecutorOptions, buildRegistrationOptions, hasReusableOAuthBrowser, pickOAuthExecutor } from '@/lib/registration'
 import { DEFAULT_CHATGPT_WORKSPACE_IDS, getWorkspaceIdsTextFromConfig } from '@/lib/workspace-ids'
 import { TaskLogPanel } from '@/components/tasks/TaskLogPanel'
@@ -33,7 +33,7 @@ type RegisterPlatformMeta = {
   supported_oauth_provider_options?: { value: string; label: string }[]
 }
 
-type RuntimeConfig = {
+type RuntimeConfig = AppConfig & {
   default_identity_provider?: string
   default_oauth_provider?: string
   default_executor?: string
@@ -178,7 +178,7 @@ export function RegisterModal({
     let active = true
     setConfigLoading(true)
     Promise.all([
-      getConfig().catch(() => ({})),
+      getConfig().catch((): AppConfig => ({})),
       getConfigOptions().catch(() => null),
     ])
       .then(([cfg, options]) => {

@@ -89,7 +89,7 @@ export function queryHeroSmsPrices(payload: HeroSmsQueryPayload): Promise<HeroSm
   }) as Promise<HeroSmsPriceResponse>
 }
 
-export function fetchProviderAsyncOptions(url: string) {
+export function fetchProviderAsyncOptions(url: string): Promise<unknown> {
   return apiFetch(url)
 }
 

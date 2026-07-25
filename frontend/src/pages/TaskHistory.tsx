@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { getPlatforms } from '@/lib/app-data'
 import { formatDateTime } from '@/lib/i18n'
-import { useI18n } from '@/lib/i18n-context'
+import { useI18n } from '@/lib/use-i18n'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { MetricGrid, PageToolbar, SectionCard } from '@/components/layout/PageBlocks'

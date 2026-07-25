@@ -1,7 +1,7 @@
 import { Copy, ExternalLink, Mail } from 'lucide-react'
 import { DataTableEmptyState, DataTableShell } from '@/components/data-table'
 import { formatDateTime, translateAccountStatus } from '@/lib/i18n'
-import { useI18n } from '@/lib/i18n-context'
+import { useI18n } from '@/lib/use-i18n'
 import {
   getAccountOverview,
   getCashierUrl,
@@ -160,12 +160,15 @@ function AccountTableRow({
   return (
     <tr key={account.id} className="group cursor-pointer border-b border-[var(--border)]/30 transition-colors hover:bg-[var(--text-primary)]/[0.02]" onClick={() => onSelectAccount(account)}>
       <td className="px-3 py-2.5" onClick={event => event.stopPropagation()}>
-        <input
-          type="checkbox"
-          checked={selected}
-          onChange={() => onToggleOne(account.id)}
-          className="checkbox-accent rounded-[3px] border-[var(--border)] bg-transparent text-[var(--text-primary)] opacity-40 transition-all focus:ring-[var(--text-primary)] focus:ring-offset-0 group-hover:opacity-100 data-[state=checked]:opacity-100"
-        />
+        <label className="touch-checkbox-hit-area">
+          <input
+            type="checkbox"
+            checked={selected}
+            onChange={() => onToggleOne(account.id)}
+            className="checkbox-accent rounded-[3px] border-[var(--border)] bg-transparent text-[var(--text-primary)] opacity-40 transition-all focus:ring-[var(--text-primary)] focus:ring-offset-0 group-hover:opacity-100 data-[state=checked]:opacity-100"
+            aria-label={`选择账号 ${account.email}`}
+          />
+        </label>
       </td>
       <AccountEmailCell account={account} />
       <td className="px-3 py-2.5 align-top font-mono text-[13px] text-[var(--text-muted)]">
@@ -242,13 +245,15 @@ export function AccountTable({
         <thead className="sticky top-0 z-10 bg-[var(--bg-pane)]/80">
           <tr className="border-b border-[var(--border)] text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
             <th className="w-10 px-3 py-2 text-left">
-              <input
-                type="checkbox"
-                checked={allSelectedOnPage}
-                onChange={onTogglePage}
-                className="checkbox-accent rounded-[3px] border-[var(--border)] bg-transparent text-[var(--text-primary)] focus:ring-[var(--text-primary)] focus:ring-offset-0"
-                aria-label="选择当前页账号"
-              />
+              <label className="touch-checkbox-hit-area">
+                <input
+                  type="checkbox"
+                  checked={allSelectedOnPage}
+                  onChange={onTogglePage}
+                  className="checkbox-accent rounded-[3px] border-[var(--border)] bg-transparent text-[var(--text-primary)] focus:ring-[var(--text-primary)] focus:ring-offset-0"
+                  aria-label="选择当前页账号"
+                />
+              </label>
             </th>
             <th className="px-3 py-2 text-left">{t('common.email')}</th>
             <th className="px-3 py-2 text-left">{t('common.password')}</th>
@@ -262,7 +267,11 @@ export function AccountTable({
           {accounts.length === 0 ? (
             <tr>
               <td colSpan={7} className="px-4 py-10 text-center">
-                <DataTableEmptyState title={t('accounts.emptyTitle')} description={t('accounts.emptyDesc')} />
+                <DataTableEmptyState
+                  title={t('accounts.emptyTitle')}
+                  description={t('accounts.emptyDesc')}
+                  className="data-table-empty-sticky"
+                />
               </td>
             </tr>
           ) : null}

@@ -21,11 +21,44 @@ function authHeaders(): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {}
 }
 
-export async function apiFetch(path: string, opts?: RequestInit) {
-  const res = await fetch(API + path, {
-    ...opts,
-    headers: { 'Content-Type': 'application/json', ...authHeaders(), ...(opts?.headers || {}) },
-  })
+export type ApiRequestInit = RequestInit & {
+  timeoutMs?: number
+}
+
+function createRequestSignal(sourceSignal: AbortSignal | null | undefined, timeoutMs: number) {
+  const controller = new AbortController()
+  const forwardAbort = () => controller.abort(sourceSignal?.reason)
+  if (sourceSignal?.aborted) forwardAbort()
+  else sourceSignal?.addEventListener('abort', forwardAbort, { once: true })
+  const timeoutId = window.setTimeout(() => controller.abort(new DOMException('Request timed out', 'TimeoutError')), timeoutMs)
+  return {
+    signal: controller.signal,
+    cleanup: () => {
+      window.clearTimeout(timeoutId)
+      sourceSignal?.removeEventListener('abort', forwardAbort)
+    },
+  }
+}
+
+async function request(path: string, opts?: ApiRequestInit) {
+  const { timeoutMs = 30_000, signal: sourceSignal, ...requestInit } = opts || {}
+  const { signal, cleanup } = createRequestSignal(sourceSignal, timeoutMs)
+  try {
+    return await fetch(API + path, {
+      ...requestInit,
+      signal,
+      headers: { 'Content-Type': 'application/json', ...authHeaders(), ...(requestInit.headers || {}) },
+    })
+  } catch (error) {
+    if (signal.aborted && !sourceSignal?.aborted) throw new Error(`请求超时（${timeoutMs}ms）`)
+    throw error
+  } finally {
+    cleanup()
+  }
+}
+
+export async function apiFetch(path: string, opts?: ApiRequestInit) {
+  const res = await request(path, opts)
   if (res.status === 401 && !path.startsWith('/auth/')) {
     setAuthToken('')
     window.location.reload()
@@ -35,12 +68,11 @@ export async function apiFetch(path: string, opts?: RequestInit) {
   return res.json()
 }
 
-export async function apiDownload(path: string, opts?: RequestInit) {
-  const res = await fetch(API + path, {
+export async function apiDownload(path: string, opts?: ApiRequestInit) {
+  const res = await request(path, {
     ...opts,
     headers: {
       ...(opts?.body ? { 'Content-Type': 'application/json' } : {}),
-      ...authHeaders(),
       ...(opts?.headers || {}),
     },
   })

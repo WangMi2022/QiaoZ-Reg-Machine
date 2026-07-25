@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { triggerBrowserDownload } from "@/lib/utils";
-import { useI18n } from "@/lib/i18n-context";
+import { useI18n } from "@/lib/use-i18n";
 import { DataPagination } from "@/components/data-table";
 import { KpiCard, MetricGrid, PageToolbar, SectionCard, StateNotice } from "@/components/layout/PageBlocks";
 import { TaskLogPanel } from "@/components/tasks/TaskLogPanel";
@@ -40,6 +40,12 @@ import {
   type CodexOAuthPrompt,
   type PhoneBindResult,
 } from "@/features/plus-manager";
+
+function getErrorMessage(error: unknown, fallback: string) {
+  if (error instanceof Error && error.message) return error.message;
+  if (typeof error === "string" && error) return error;
+  return fallback;
+}
 
 /**
  * GPT Plus 统一管理页
@@ -87,8 +93,8 @@ export default function PlusManager() {
     setError("");
     try {
       setAccounts(await listPlusAccounts(s));
-    } catch (exc: any) {
-      setError(exc?.message || "加载失败");
+    } catch (error: unknown) {
+      setError(getErrorMessage(error, "加载失败"));
     } finally {
       setLoading(false);
     }
@@ -182,8 +188,8 @@ export default function PlusManager() {
       const timedOut = res?.timed_out ?? 0;
       setRefreshMsg(`已刷新 ${updated}/${ids.length}${timedOut ? `，${timedOut} 超时` : ""}`);
       await load();
-    } catch (err: any) {
-      setRefreshMsg(`刷新失败: ${err?.message || err}`);
+    } catch (error: unknown) {
+      setRefreshMsg(`刷新失败: ${getErrorMessage(error, "刷新失败")}`);
     } finally {
       setRefreshing(false);
     }
@@ -215,8 +221,8 @@ export default function PlusManager() {
         concurrency: Math.max(Number(actionConcurrency || 1), 1),
       });
       setBindTaskId(getTaskStartId(result));
-    } catch (exc: any) {
-      setError(exc?.message || "提交失败");
+    } catch (error: unknown) {
+      setError(getErrorMessage(error, "提交失败"));
       setBinding(false);
     }
   };
@@ -255,8 +261,8 @@ export default function PlusManager() {
         concurrency: Math.max(Number(actionConcurrency || 1), 1),
       });
       setOauthTaskId(getTaskStartId(data));
-    } catch (exc: any) {
-      setError(exc?.message || "提交失败");
+    } catch (error: unknown) {
+      setError(getErrorMessage(error, "提交失败"));
     } finally {
       setOauthBusy(false);
     }
@@ -278,8 +284,8 @@ export default function PlusManager() {
       setOauthCallbackUrl("");
       setSelectedIds(new Set());
       await load();
-    } catch (exc: any) {
-      setError(exc?.message || "提交失败");
+    } catch (error: unknown) {
+      setError(getErrorMessage(error, "提交失败"));
     } finally {
       setOauthBusy(false);
     }
@@ -433,7 +439,7 @@ export default function PlusManager() {
                       </tr>
                     </thead>
                     <tbody>
-                      {(bindResult.phones || []).map((item: any) => (
+                      {(bindResult.phones || []).map((item) => (
                         <tr
                           key={item.phone}
                           className="border-t border-[var(--border)]/40"

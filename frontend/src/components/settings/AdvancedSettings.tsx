@@ -2,12 +2,15 @@ import { useEffect, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { KpiCard, MetricGrid, PageToolbar, SectionCard } from '@/components/layout/PageBlocks'
-import { useI18n } from '@/lib/i18n-context'
+import { useI18n } from '@/lib/use-i18n'
 import { RefreshCw, CheckCircle, XCircle, Sliders, Orbit } from 'lucide-react'
-import { getPlatforms } from '@/lib/app-data'
+import { getPlatforms, type PlatformDefinition } from '@/lib/app-data'
 import type { ChoiceOption } from '@/lib/config-options'
 import { Save } from 'lucide-react'
 import { fetchSolverStatus, resetPlatformCapabilities, restartSolver, savePlatformCapabilities } from '@/features/settings'
+
+type PlatformCapabilityKey = 'supported_executors' | 'supported_identity_modes' | 'supported_oauth_providers'
+type PlatformCapabilityDraft = Record<PlatformCapabilityKey, string[]>
 
 function SolverPanel() {
   const { t } = useI18n()
@@ -29,7 +32,15 @@ function SolverPanel() {
   }
 
   useEffect(() => {
-    checkSolver()
+    let active = true
+    fetchSolverStatus()
+      .then(data => {
+        if (active) setSolverRunning(Boolean(data.running))
+      })
+      .catch(() => {
+        if (active) setSolverRunning(false)
+      })
+    return () => { active = false }
   }, [])
 
   const solverLabel = solverRunning === null ? t('advanced.solver.statusChecking') : solverRunning ? t('advanced.solver.running') : t('advanced.solver.stopped')
@@ -70,15 +81,15 @@ function SolverPanel() {
 
 function PlatformCapsPanel() {
   const { t } = useI18n()
-  const [platforms, setPlatforms] = useState<any[]>([])
-  const [drafts, setDrafts] = useState<Record<string, any>>({})
+  const [platforms, setPlatforms] = useState<PlatformDefinition[]>([])
+  const [drafts, setDrafts] = useState<Record<string, PlatformCapabilityDraft>>({})
   const [saving, setSaving] = useState<Record<string, boolean>>({})
   const [saved, setSaved] = useState<Record<string, boolean>>({})
 
   useEffect(() => {
-    getPlatforms().then((list: any[]) => {
+    getPlatforms().then((list) => {
       setPlatforms(list)
-      const init: Record<string, any> = {}
+      const init: Record<string, PlatformCapabilityDraft> = {}
       list.forEach((p) => {
         init[p.name] = {
           supported_executors: [...p.supported_executors],
@@ -90,7 +101,7 @@ function PlatformCapsPanel() {
     })
   }, [])
 
-  const toggle = (name: string, field: string, value: string) => {
+  const toggle = (name: string, field: PlatformCapabilityKey, value: string) => {
     setDrafts((d) => {
       const arr: string[] = [...(d[name]?.[field] || [])]
       const idx = arr.indexOf(value)
@@ -114,7 +125,7 @@ function PlatformCapsPanel() {
   const reset = async (name: string) => {
     await resetPlatformCapabilities(name)
     const list = await getPlatforms({ force: true })
-    const p = list.find((x: any) => x.name === name)
+    const p = list.find((item) => item.name === name)
     if (p)
       setDrafts((d) => ({
         ...d,
@@ -133,10 +144,10 @@ function PlatformCapsPanel() {
     >
       <div className="space-y-4">
         {platforms.map((p) => {
-          const draft = drafts[p.name] || {}
-          const executors: string[] = draft.supported_executors || []
-          const modes: string[] = draft.supported_identity_modes || []
-          const oauths: string[] = draft.supported_oauth_providers || []
+          const draft = drafts[p.name]
+          const executors = draft?.supported_executors || []
+          const modes = draft?.supported_identity_modes || []
+          const oauths = draft?.supported_oauth_providers || []
           const executorOptions: ChoiceOption[] = p.supported_executor_options || []
           const identityOptions: ChoiceOption[] = p.supported_identity_mode_options || []
           const oauthOptions: ChoiceOption[] = p.supported_oauth_provider_options || []

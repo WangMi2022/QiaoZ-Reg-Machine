@@ -1,10 +1,4 @@
-import type { ProviderOption, ProviderSetting } from '@/lib/config-options'
 import { cn } from '@/lib/utils'
-
-type MailboxProviderLike = Partial<ProviderSetting & ProviderOption> & {
-  provider_key?: string
-  value?: string
-}
 
 type MailboxReceiveRule = {
   providerKey: string
@@ -71,17 +65,9 @@ const RULE_ALIASES: Record<string, string> = {
   outlook_email_api: 'outlook_email_api',
 }
 
-export function getMailboxReceiveRule(providerKey?: string): MailboxReceiveRule | null {
+function getMailboxReceiveRule(providerKey?: string): MailboxReceiveRule | null {
   const key = String(providerKey || '').trim()
   return RULES[RULE_ALIASES[key] || key] || null
-}
-
-export function getMailboxReceiveRuleForProvider(provider?: MailboxProviderLike | null): MailboxReceiveRule | null {
-  return getMailboxReceiveRule(provider?.provider_key || provider?.value)
-}
-
-export function hasFastMailboxReceiveRule(providerKey?: string) {
-  return getMailboxReceiveRule(providerKey)?.tone === 'fast'
 }
 
 function ruleToneClass(rule: MailboxReceiveRule) {

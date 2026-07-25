@@ -20,6 +20,7 @@ export type ProviderField = {
 }
 
 export type ProviderOption = {
+  id?: number
   provider_type?: string
   provider_key?: string
   value: string

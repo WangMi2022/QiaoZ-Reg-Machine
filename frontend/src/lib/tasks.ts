@@ -1,6 +1,8 @@
 import { translate, type Language } from '@/lib/i18n'
 
-export const TASK_STATUS_VARIANTS: Record<string, any> = {
+export type TaskStatusVariant = 'default' | 'success' | 'warning' | 'danger' | 'secondary'
+
+export const TASK_STATUS_VARIANTS: Record<string, TaskStatusVariant> = {
   pending: 'secondary',
   claimed: 'secondary',
   running: 'default',

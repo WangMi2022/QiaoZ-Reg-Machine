@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { KeyRound, Loader2, Plus, RefreshCw, Save, Trash2 } from "lucide-react";
 
-import { useI18n } from "@/lib/i18n-context";
+import { useI18n } from "@/lib/use-i18n";
 import { Button } from "@/components/ui/button";
 import { DataPagination } from "@/components/data-table";
 import { KpiCard, MetricGrid, PageToolbar, SectionCard, StateNotice } from "@/components/layout/PageBlocks";
@@ -25,6 +25,10 @@ import {
   replaceBitBrowserProfiles,
   type BitBrowserProfileItem,
 } from "@/features/settings";
+
+function getErrorMessage(error: unknown, fallback: string) {
+  return error instanceof Error && error.message ? error.message : fallback;
+}
 
 export default function BitBrowserProfiles() {
   const { t } = useI18n();
@@ -44,8 +48,8 @@ export default function BitBrowserProfiles() {
       const list: BitBrowserProfileItem[] = Array.isArray(data?.items) ? data.items : [];
       setItems(list);
       setBulkText(list.map((it) => it.profile_id).join("\n"));
-    } catch (exc: any) {
-      setError(exc?.message || "load failed");
+    } catch (error: unknown) {
+      setError(getErrorMessage(error, "load failed"));
     } finally {
       setLoading(false);
     }
@@ -64,8 +68,8 @@ export default function BitBrowserProfiles() {
       await addBitBrowserProfile(id);
       setNewId("");
       await refresh();
-    } catch (exc: any) {
-      setError(exc?.message || "add failed");
+    } catch (error: unknown) {
+      setError(getErrorMessage(error, "add failed"));
     } finally {
       setSaving(false);
     }
@@ -77,8 +81,8 @@ export default function BitBrowserProfiles() {
     try {
       await deleteBitBrowserProfile(id);
       await refresh();
-    } catch (exc: any) {
-      setError(exc?.message || "delete failed");
+    } catch (error: unknown) {
+      setError(getErrorMessage(error, "delete failed"));
     } finally {
       setSaving(false);
     }
@@ -95,8 +99,8 @@ export default function BitBrowserProfiles() {
       await replaceBitBrowserProfiles(ids);
       setShowBulk(false);
       await refresh();
-    } catch (exc: any) {
-      setError(exc?.message || "save failed");
+    } catch (error: unknown) {
+      setError(getErrorMessage(error, "save failed"));
     } finally {
       setSaving(false);
     }

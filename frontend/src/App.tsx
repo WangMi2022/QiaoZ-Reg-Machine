@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { BrowserRouter } from 'react-router-dom'
 import { LoginScreen } from '@/components/auth/LoginScreen'
+import { AppErrorBoundary } from '@/components/feedback/AppErrorBoundary'
 import { AppShell } from '@/components/layout/AppShell'
 import { useThemeMode } from '@/hooks/use-theme-mode'
 import type { ThemeMode } from '@/hooks/use-theme-mode'
-import { I18nProvider, useI18n } from '@/lib/i18n-context'
+import { I18nProvider } from '@/lib/i18n-context'
+import { useI18n } from '@/lib/use-i18n'
 import { checkAuthRequirement, hasAuthToken } from '@/features/auth'
 
 function LoadingScreen() {
@@ -42,7 +44,9 @@ function AppContent() {
 
   return (
     <BrowserRouter>
-      <AppShell theme={theme} setTheme={setThemeFromSettings} toggleTheme={toggleTheme} />
+      <AppErrorBoundary>
+        <AppShell theme={theme} setTheme={setThemeFromSettings} toggleTheme={toggleTheme} />
+      </AppErrorBoundary>
     </BrowserRouter>
   )
 }

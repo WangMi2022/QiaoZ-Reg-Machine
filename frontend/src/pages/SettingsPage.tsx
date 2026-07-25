@@ -9,7 +9,7 @@ import {
   normalizeVersionLabel,
   type VersionInfo,
 } from "@/features/settings";
-import { useI18n } from "@/lib/i18n-context";
+import { useI18n } from "@/lib/use-i18n";
 import { Button } from "@/components/ui/button";
 import { PageToolbar, SectionCard, StateNotice } from "@/components/layout/PageBlocks";
 import {

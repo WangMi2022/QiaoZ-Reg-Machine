@@ -2,7 +2,7 @@ import { Download, Loader2, Plus, RefreshCw, ShieldCheck, Trash2, Upload, Zap, S
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { translateAccountStatus } from '@/lib/i18n'
-import { useI18n } from '@/lib/i18n-context'
+import { useI18n } from '@/lib/use-i18n'
 import { ACCOUNT_TOOL_BUTTON_CLASS, type AccountToolbarStats } from '../model'
 import { ExportAccountsMenu } from './ExportAccountsMenu'
 
@@ -182,7 +182,7 @@ export function AccountToolbar({
             <Zap className={`mr-1 h-3.5 w-3.5 ${batchRefreshing ? 'animate-pulse' : ''}`} />
             {batchRefreshing ? t('accounts.refreshingCredits') : t('accounts.refreshCredits')}
           </Button>
-          <Button variant="ghost" size="sm" onClick={onReload} disabled={loading} className="h-8 w-8 p-0 text-[var(--text-muted)] hover:text-[var(--text-primary)]" aria-label="刷新账号列表">
+          <Button variant="ghost" size="sm" onClick={onReload} disabled={loading} className="touch-target-square h-8 w-8 p-0 text-[var(--text-muted)] hover:text-[var(--text-primary)]" aria-label="刷新账号列表">
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
           </Button>
           {selectedCount > 0 ? (

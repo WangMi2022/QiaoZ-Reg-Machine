@@ -18,6 +18,7 @@ const SettingsPage = lazy(() => import('@/pages/SettingsPage'))
 const SmsPoolBlacklist = lazy(() => import('@/pages/SmsPoolBlacklist'))
 const TaskHistory = lazy(() => import('@/pages/TaskHistory'))
 const WorkspaceIds = lazy(() => import('@/pages/WorkspaceIds'))
+const NotFound = lazy(() => import('@/pages/NotFound'))
 
 type AppRoutesProps = {
   theme: ThemeMode
@@ -26,7 +27,7 @@ type AppRoutesProps = {
 
 function RouteFallback() {
   return (
-    <div className="flex min-h-[320px] items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--bg-card)]/80 text-sm text-[var(--text-muted)] shadow-[var(--shadow-soft)]">
+    <div className="flex min-h-[320px] items-center justify-center border-y border-[var(--border)] bg-[var(--bg-surface)] text-sm text-[var(--text-muted)]">
       <Loader2 className="mr-2 h-4 w-4 animate-spin text-[var(--accent)]" />
       页面加载中...
     </div>
@@ -57,6 +58,7 @@ export function AppRoutes({ theme, setTheme }: AppRoutesProps) {
         <Route path="/workspace-ids" element={withPageScaffold(<WorkspaceIds />)} />
         <Route path="/settings" element={withPageScaffold(<SettingsPage theme={theme} setTheme={setTheme} />)} />
         <Route path="/settings/:tab" element={withPageScaffold(<SettingsPage theme={theme} setTheme={setTheme} />)} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </Suspense>
   )
